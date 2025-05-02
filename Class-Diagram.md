@@ -1,55 +1,8 @@
-# Redstone Simulator - Object-Oriented Design
+# Updated Redstone Wire and Crossover Design
+
+I'll update the RedstoneWire component and add a new Crossover component to meet these requirements:
 
 ```
-┌─────────────────────────────┐
-│ CircuitSimulator            │  // Main simulation controller
-├─────────────────────────────┤
-│ - grid: Grid                │  // Reference to the circuit grid
-│ - tickRate: number          │  // Simulation speed (ticks per second)
-│ - isRunning: boolean        │  // Current simulation state
-│ - currentTick: number       │  // Current simulation tick count
-├─────────────────────────────┤
-│ + start(): void             │  // Begin simulation
-│ + stop(): void              │  // Pause simulation
-│ + step(): void              │  // Advance one tick
-│ + reset(): void             │  // Reset to initial state
-│ + setSpeed(rate: number)    │  // Adjust simulation speed
-│ + saveCircuit(): string     │  // Serialize circuit to string
-│ + loadCircuit(data: string) │  // Load circuit from string
-└─────────────────────────────┘
-            │
-            │ manages
-            ▼
-┌─────────────────────────────┐
-│ Grid                        │  // 2D component container
-├─────────────────────────────┤
-│ - width: number             │  // Grid width in cells
-│ - height: number            │  // Grid height in cells
-│ - cells: Cell[][]           │  // 2D array of cells
-├─────────────────────────────┤
-│ + getCell(x, y): Cell       │  // Get cell at coordinates
-│ + placeComponent(...)       │  // Place component at position
-│ + removeComponent(x, y)     │  // Remove component at position
-│ + resize(w, h): void        │  // Change grid dimensions
-│ + clear(): void             │  // Remove all components
-└─────────────────────────────┘
-            │
-            │ contains
-            ▼
-┌─────────────────────────────┐
-│ Cell                        │  // Individual grid position
-├─────────────────────────────┤
-│ - x: number                 │  // X coordinate
-│ - y: number                 │  // Y coordinate
-│ - component: Component      │  // Component in this cell (null if empty)
-├─────────────────────────────┤
-│ + isEmpty(): boolean        │  // Check if cell has no component
-│ + getComponent(): Component │  // Get cell's component
-│ + setComponent(c: Component)│  // Set cell's component
-└─────────────────────────────┘
-            │
-            │ may contain
-            ▼
 ┌───────────────────────────────────┐
 │ «interface»                       │
 │ Component                         │  // Base component interface
@@ -66,43 +19,61 @@
             ▲
             │ implements
             │
-┌───────────┼─────────────┼─────────────┼─────────────┐
-│           │             │             │             │
-▼           ▼             ▼             ▼             ▼
-┌───────────────┐ ┌───────────────┐ ┌───────────────┐ ┌───────────────┐
-│ RedstoneWire  │ │ PowerSource   │ │ RedstoneTorch │ │ Repeater      │
-├───────────────┤ ├───────────────┤ ├───────────────┤ ├───────────────┤
-│ - connections │ │ - isActive    │ │ - attachment  │ │ - delay       │
-│               │ │ - pulseTime   │ │ - burnout     │ │ - locked      │
-├───────────────┤ ├───────────────┤ ├───────────────┤ ├───────────────┤
-│ + methods...  │ │ + toggle()    │ │ + methods...  │ │ + setDelay()  │
-└───────────────┘ │ + methods...  │ └───────────────┘ │ + methods...  │
-                  └───────────────┘                   └───────────────┘
-                          ▲
-                          │ extends
-                  ┌───────┴───────┐
-                  │               │
-                  ▼               ▼
-         ┌───────────────┐ ┌───────────────┐
-         │ Button        │ │ Switch        │
-         ├───────────────┤ ├───────────────┤
-         │ - duration    │ │ - persistent  │
-         ├───────────────┤ ├───────────────┤
-         │ + press()     │ │ + methods...  │
-         │ + methods...  │ └───────────────┘
-         └───────────────┘
-                                  ┌───────────────┐
-                                  │ Transistor    │  // New custom component
-                                  ├───────────────┤
-                                  │ - inputSide   │  // Side for input signal
-                                  │ - controlSide │  // Side for control signal
-                                  │ - outputSide  │  // Side for output signal
-                                  │ - logicMode   │  // AND/OR/XOR mode
-                                  ├───────────────┤
-                                  │ + setMode()   │  // Change logic mode
-                                  │ + methods...  │
-                                  └───────────────┘
+┌───────────┴─────────────┼─────────────┼─────────────┬─────────────┐
+│           │             │             │             │             │
+▼           ▼             ▼             ▼             ▼             ▼
+┌───────────────┐ ┌───────────────┐ ┌───────────────┐ ┌───────────────┐ ┌───────────────┐
+│ RedstoneWire  │ │ PowerSource   │ │ RedstoneTorch │ │ Repeater      │ │ Crossover     │
+├───────────────┤ ├───────────────┤ ├───────────────┤ ├───────────────┤ ├───────────────┤
+│ - connections │ │ - isActive    │ │ - attachment  │ │ - delay       │ │ - axisALevel  │  // Power level for NS axis
+│ - enabledDirs │ │ - pulseTime   │ │ - burnout     │ │ - locked      │ │ - axisBLevel  │  // Power level for EW axis
+├───────────────┤ ├───────────────┤ ├───────────────┤ ├───────────────┤ ├───────────────┤
+│ + toggleDir() │ │ + toggle()    │ │ + methods...  │ │ + setDelay()  │ │ + methods...  │
+│ + methods...  │ │ + methods...  │ └───────────────┘ │ + methods...  │ └───────────────┘
+└───────────────┘ └───────────────┘                   └───────────────┘
+```
 
+## Updated RedstoneWire Class Details
+
+```
+┌─────────────────────────────────────────────┐
+│ RedstoneWire                                │
+├─────────────────────────────────────────────┤
+│ - powerLevel: number                        │  // Current power level (0-15)
+│ - enabledDirections: Map<Direction, boolean> │  // Which directions are enabled
+│ - connections: Map<Direction, Component>     │  // Connected components by direction
+├─────────────────────────────────────────────┤
+│ + toggleDirection(dir: Direction): void     │  // Enable/disable connection in direction
+│ + isDirectionEnabled(dir: Direction): bool  │  // Check if direction is enabled
+│ + updateState(neighbors): void              │  // Update based on highest neighbor power
+│ + getPowerOutput(side): number              │  // Return power only if side is enabled
+│ + canConnect(side): boolean                 │  // Check if side is enabled for connection
+│ + getVisualState(): WireState               │  // Get visual representation data
+└─────────────────────────────────────────────┘
+```
+
+## New Crossover Component Details
+
+```
+┌─────────────────────────────────────────────┐
+│ Crossover                                   │  // Wire crossover component
+├─────────────────────────────────────────────┤
+│ - axisAPowerLevel: number                   │  // Power level for North-South axis (0-15)
+│ - axisBPowerLevel: number                   │  // Power level for East-West axis (0-15)
+│ - axisAConnections: Map<Direction, Component>│  // NS axis connected components
+│ - axisBConnections: Map<Direction, Component>│  // EW axis connected components
+├─────────────────────────────────────────────┤
+│ + updateState(neighbors): void              │  // Update both axes independently
+│ + getPowerOutput(side): number              │  // Return power from appropriate axis
+│ + canConnect(side): boolean                 │  // Always true - connects on all sides
+│ + getAxisForDirection(dir: Direction): Axis │  // Maps direction to corresponding axis
+│ + getVisualState(): CrossoverState          │  // Get visual representation data
+└─────────────────────────────────────────────┘
+```
+
+## Enumerations and Supporting Types
+
+```
 ┌─────────────────────────────┐
 │ «enumeration»               │
 │ Direction                   │  // Cardinal directions
@@ -114,56 +85,51 @@
 └─────────────────────────────┘
 
 ┌─────────────────────────────┐
-│ SignalManager              │  // Handles signal propagation
+│ «enumeration»               │
+│ Axis                        │  // Axis identifier for crossover
 ├─────────────────────────────┤
-│ - updateQueue: Component[]  │  // Components to update this tick
-│ - nextQueue: Component[]    │  // Components to update next tick
-├─────────────────────────────┤
-│ + propagateSignals(): void  │  // Process one tick of updates
-│ + scheduleUpdate(c): void   │  // Schedule component for update
-│ + getUpdateOrder(): void    │  // Get component update sequence
+│ NS                          │  // North-South axis
+│ EW                          │  // East-West axis
 └─────────────────────────────┘
 
 ┌─────────────────────────────┐
-│ CircuitAnalyzer            │  // Circuit analysis tools
+│ WireState                   │  // Visual representation data
 ├─────────────────────────────┤
-│ - probePoints: Point[]      │  // Signal monitoring locations
-│ - history: SignalState[][]  │  // Historical signal data
-├─────────────────────────────┤
-│ + addProbe(x, y): void      │  // Add monitoring point
-│ + getTimingDiagram(): Data  │  // Generate timing diagram
-│ + traceSignal(x, y): Path   │  // Trace signal path
+│ - powerLevel: number        │
+│ - connections: Direction[]  │
 └─────────────────────────────┘
 
 ┌─────────────────────────────┐
-│ UserInterface              │  // UI Controller
+│ CrossoverState              │  // Visual representation data
 ├─────────────────────────────┤
-│ - selectedComponent: string │  // Currently selected component type
-│ - selectedTool: Tool        │  // Currently selected tool
-│ - viewPosition: Point       │  // Current view position
-│ - zoom: number              │  // Current zoom level
-├─────────────────────────────┤
-│ + render(): void            │  // Render current state
-│ + handleInput(event): void  │  // Process user input
-│ + selectTool(tool): void    │  // Change current tool
-│ + panView(dx, dy): void     │  // Move view position
+│ - axisAPower: number        │
+│ - axisBPower: number        │
 └─────────────────────────────┘
 ```
 
-## Key Design Patterns:
+## Implementation Notes:
 
-1. **Component Interface**: All redstone elements implement a common interface for uniform handling
+1. **RedstoneWire Modifications**:
+   - Added `enabledDirections` map to track which directions are enabled for connections
+   - Added `toggleDirection()` method to enable/disable connections in specific directions
+   - Modified `canConnect()` to check if the direction is enabled
+   - Modified `getPowerOutput()` to only output power in enabled directions
 
-2. **Observer Pattern**: Components notify neighbors of state changes to trigger updates
+2. **New Crossover Component**:
+   - Maintains two separate power levels for NS and EW axes
+   - Each axis operates independently - signals don't mix between axes
+   - North and South connections are on one axis, East and West on the other
+   - Updates each axis based on the highest power level from connected components on that axis
+   - Visual representation shows both power levels for rendering purposes
 
-3. **Command Pattern**: User actions are encapsulated as commands for undo/redo functionality
+3. **Connection Logic**:
+   - RedstoneWire only connects to adjacent components in enabled directions
+   - Crossover connects to components in all four directions but maintains signal separation
+   - Both components need to implement proper neighbor notification to ensure signals propagate correctly
 
-4. **Factory Pattern**: Component creation is handled by factories to encapsulate instantiation logic
+4. **User Interface Considerations**:
+   - UI needs controls to toggle individual wire connections
+   - Visual representation should clearly show which connections are enabled
+   - Crossover should visually distinguish between the two crossing signals
 
-5. **Visitor Pattern**: Analysis tools can traverse circuit without modifying component code
-
-6. **Strategy Pattern**: Different signal propagation algorithms can be swapped as needed
-
-7. **Composite Pattern**: Complex components can be built from combinations of basic components
-
-This design provides a flexible foundation for implementing the redstone simulator with clear separation of concerns between simulation logic, component behavior, and user interface.
+These changes allow for more precise control of redstone wiring patterns and enable complex circuit designs that require signal crossing without interference.
